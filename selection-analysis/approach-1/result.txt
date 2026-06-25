@@ -1,0 +1,80 @@
+
+============================================================
+  Reference codon : CGG → R
+  Expected sites  : N = 1.6667  S = 1.3333  (per codon)
+  Branches examined : 2702135
+
+  Observed counts
+    Nonsynonymous branch changes (dN numerator) : 82.00
+    Synonymous    branch changes (dS numerator) : 1023.00
+    Branches skipped (ambiguous codon)          : 0
+
+  Raw-ratio ω (dN/dS, no JC correction)
+    ω  = 0.0641  → purifying selection
+
+  Jukes-Cantor corrected rates  (N_total=4503558, S_total=3602847)
+    dN = 0.000018
+    dS = 0.000284
+    ω  = 0.0641  → purifying selection
+============================================================
+
+
+============================================================
+  Reference codon : CGG → R
+  Expected sites  : N = 1.6667  S = 1.3333  (per codon)
+  Branches examined : 2702135
+
+  Observed counts
+    Nonsynonymous branch changes (dN numerator) : 543.00
+    Synonymous    branch changes (dS numerator) : 665.00
+    Branches skipped (ambiguous codon)          : 0
+
+  Raw-ratio ω (dN/dS, no JC correction)
+    ω  = 0.6532  → purifying selection
+
+  Jukes-Cantor corrected rates  (N_total=4503558, S_total=3602847)
+    dN = 0.000121
+    dS = 0.000185
+    ω  = 0.6532  → purifying selection
+============================================================
+
+
+============================================================
+  Reference codon : GCA → A
+  Expected sites  : N = 2.0000  S = 1.0000  (per codon)
+  Branches examined : 2702135
+
+  Observed counts
+    Nonsynonymous branch changes (dN numerator) : 954.00
+    Synonymous    branch changes (dS numerator) : 51.00
+    Branches skipped (ambiguous codon)          : 0
+
+  Raw-ratio ω (dN/dS, no JC correction)
+    ω  = 9.3529  → positive selection
+
+  Jukes-Cantor corrected rates  (N_total=5404270, S_total=2702135)
+    dN = 0.000177
+    dS = 0.000019
+    ω  = 9.3539  → positive selection
+============================================================
+
+
+============================================================
+  Reference codon : CGT → R
+  Expected sites  : N = 2.0000  S = 1.0000  (per codon)
+  Branches examined : 2702135
+
+  Observed counts
+    Nonsynonymous branch changes (dN numerator) : 12.00
+    Synonymous    branch changes (dS numerator) : 15.00
+    Branches skipped (ambiguous codon)          : 0
+
+  Raw-ratio ω (dN/dS, no JC correction)
+    ω  = 0.4000  → purifying selection
+
+  Jukes-Cantor corrected rates  (N_total=5404270, S_total=2702135)
+    dN = 0.000002
+    dS = 0.000006
+    ω  = 0.4000  → purifying selection
+============================================================
+

@@ -1,0 +1,421 @@
+╭─── Claude Code v2.1.81 ────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                    │ Tips for getting started                                          │
+│                 Welcome back Terry!                │ Run /init to create a CLAUDE.md file with instructions for Claude │
+│                                                    │ ───────────────────────────────────────────────────────────────── │
+│                       ▐▛███▜▌                      │ Recent activity                                                   │
+│                      ▝▜█████▛▘                     │ No recent activity                                                │
+│                        ▘▘ ▝▝                       │                                                                   │
+│    Sonnet 4.6 · Claude Pro · tcj25@cam.ac.uk's     │                                                                   │
+│    Organization                                    │                                                                   │
+│            ~/charite/FCS-analysis-check            │                                                                   │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+❯ Can you remember any of our past conversations?
+
+  Recalled 1 memory (ctrl+o to expand)
+
+⏺ I don't have any saved memories from past conversations — the memory file doesn't exist yet, meaning this is effectively our first interaction from my perspective.
+
+  Each conversation starts fresh unless I've explicitly saved notes to my persistent memory system. Going forward, I can save relevant context (your preferences,
+  project details, feedback, etc.) so future conversations have more continuity.
+
+  Is there anything from past work you'd like me to know or remember?
+
+❯ No.  There is a codon-aligned FASTA file tree-with-seq-id-tips.fasta in this directory and a phylogenetic tree in tree-with-seq-id-tips.fasta. Some tree tips don't
+ have corresponding sequences. The sequences are 18 nucleotides long. I would like to know whether any of the six codons shows signs of positive or negative
+selection. The tree has 12 million tips, so whatever tool you suggest using or whatever code you write here has to be able to deal with that volume of data in a
+reasonably short amount of time (e.g., preferably well under an hour). What would you suggest?
+
+⏺ Let me first look at the files to understand the data.
+
+  Searched for 1 pattern, read 3 files (ctrl+o to expand)
+
+⏺ Bash(# Count unique sequences
+      awk 'NR%2==0' /Users/terry/charite/FCS-analysis-check/tree-with-seq-id-tips.fasta | sort | uniq -c | sort -rn | head -20)
+  ⎿  8150103 CATCGGCGGGCACGTAGT
+     3263587 CGTCGGCGGGCACGTAGT
+     1012126 CCTCGGCGGGCACGTAGT
+     … +17 lines (ctrl+o to expand)
+
+⏺ This is very informative. Key observations:
+
+  - 12.5 million sequences, but only ~20 unique haplotypes — the top 3 account for ~99% of all sequences
+  - This appears to be the SARS-CoV-2 Furin Cleavage Site (FCS): CCT-CGG-CGG-GCA-CGT-AGT = Pro-Arg-Arg-Ala-Arg-Ser (PRRAR+S)
+  - The dominant variation is at codon 1 (position 681): Pro(P) → His(H) or Arg(R) — these are the well-known P681H (Delta) and P681R (Alpha/Omicron) variants, both
+  nonsynonymous
+
+  The extreme sequence compression (12.5M → ~20 haplotypes) changes everything. Here's my analysis of your options:
+
+  ---
+  Why standard tools won't work
+
+  ┌───────────────────┬──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │       Tool        │                                                           Problem                                                            │
+  ├───────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ HyPhy FEL/FUBAR   │ Requires likelihood over full tree; memory and time prohibitive at 12M tips                                                  │
+  ├───────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ PAML / FastCodeML │ Not designed for > ~10K tips                                                                                                 │
+  ├───────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ HyPhy SLAC        │ Closest candidate — counting-based, O(n·L) — but tree I/O alone (~759 MB Newick) likely needs 50–100 GB RAM and will be slow │
+  └───────────────────┴──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+  ---
+  What I recommend
+
+  A custom Python script exploiting the haplotype compression. The logic:
+
+  1. Read all sequences → map each tip ID to one of ~20 haplotypes (fast, O(n))
+  2. Load tree with dendropy (the bottleneck; ~5–10 GB RAM, 10–30 min for 12M tips)
+  3. Fitch parsimony bottom-up pass: assign ancestral codon states per node
+  4. Top-down pass: count synonymous and nonsynonymous substitutions per branch, per codon site
+  5. Apply a binomial/exact test per codon: observed dN/dS vs. neutral expectation (using the standard codon model's ratio of possible syn:nonsyn changes, typically
+  ~1:2.75)
+
+  Because there are only ~20 distinct states, the parsimony is trivially fast — all the time is spent on tree I/O.
+
+  Estimated runtime: 15–45 min depending on RAM (the tree parse is the bottleneck). Well under an hour on a machine with ≥16 GB RAM.
+
+  ---
+  Alternative if RAM is constrained
+
+  Prune the tree first using gotree (fast Go CLI):
+  gotree prune -i tree-with-seq-id-tips.nwk  # keep one rep per haplotype cluster
+  Then run HyPhy SLAC on the pruned tree + deduplicated alignment. This loses some power but is far less demanding.
+
+  ---
+  Would you like me to write the custom Python script? I can have it output per-codon dN, dS, dN/dS, and a p-value for each of the 6 codons. Before I write it, do you
+   have any constraints — e.g., available RAM, whether you need the per-branch results or just per-site, and whether you have dendropy or ete3 installed?
+
+✻ Worked for 2m 37s
+
+❯ I would use treeswift to read the tree. I have just run 'uv init' so you can use uv to manage Python dependencies. Let's analyze the full tree, without pruning.
+Yes, go ahead and write a script. RAM won't be a problem, this machine has 96GB.
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ Actually, why do you say there are only 20 haplotypes?  You checked using awk in a command pipeline that ended with 'head -n 20'. I just ran "egrep -v '^>' <
+tree-with-seq-id-tips.fasta | sort | uniq -c | sort -nr" and there are 655 different sequences. Only three of them occur more than 10,000 times. Do you need to
+reconsider your plan?
+
+⏺ You're right, and I apologize for the error — I used head -20 and failed to note it was truncated. 655 unique haplotypes instead of ~20. This doesn't fundamentally
+  change the approach — Fitch parsimony is still O(n) on the tree, and 655 tip states is a tiny state space — but it means more variation at codons beyond position 1
+  than I implied. The plan is still valid.
+
+  Let me check the uv project state and write the script.
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Bash(# Get a fuller picture of the unique haplotype diversity per codon
+      awk 'NR%2==0' /Users/terry/charite/FCS-analysis-check/tree-with-seq-id-tips.fasta | \…)
+  ⎿  1 57
+     2 30
+     3 32
+     … +3 lines (ctrl+o to expand)
+
+⏺ Bash(uv add treeswift scipy)
+  ⎿  Using CPython 3.13.7
+     Creating virtual environment at: .venv
+     Resolved 4 packages in 220ms
+     … +7 lines (ctrl+o to expand)
+
+⏺ Write(analyze_selection.py)
+  ⎿  Wrote 346 lines to analyze_selection.py
+       1 #!/usr/bin/env python3
+       2 """
+       3 Per-codon dN/dS selection analysis via Fitch parsimony on a large phylogenetic tree.
+       4
+       5 Method (Nei-Gojobori counting):
+       6   - Bottom-up Fitch parsimony assigns a set of possible sense codons to every node.
+       7   - Top-down pass assigns a single codon state per node and counts changes on each branch.
+       8   - Multi-nucleotide changes are handled by averaging over all substitution pathways.
+       9   - dN/dS is computed per codon site; a two-sided binomial test checks departure from
+      10     neutrality (null: fraction of nonsyn changes == fraction of nonsyn sites).
+     … +336 lines (ctrl+o to expand)
+
+⏺ You can run it with:
+
+  uv run python analyze_selection.py
+
+  A few notes on what it does and the design choices:
+
+  Method: Nei-Gojobori counting via Fitch parsimony.
+  - Bottom-up pass assigns a bitmask of possible sense codons to every node (using bitwise AND for intersection, OR for union). Tips absent from the FASTA get an
+  all-codons mask (unconstrained).
+  - Top-down pass assigns one codon per node (favouring the parent state to minimise changes), counts changes per branch, and classifies them as synonymous or
+  nonsynonymous.
+  - Multi-nucleotide codon changes are handled by averaging over all step-orderings (Nei-Gojobori pathway approach), with results cached.
+  - dN and dS are normalised by the summed synonymous/nonsynonymous sites across leaves (standard Nei-Gojobori).
+  - A two-sided binomial test asks whether the fraction of nonsynonymous changes departs from the neutral expectation (= fraction of nonsynonymous sites). Bonferroni
+  correction for 6 tests is applied.
+
+  Scalability: single postorder + single preorder traversal over the tree, so runtime is O(n). The _m bitmask attribute is deleted from each node as soon as it's no
+  longer needed to keep memory pressure down. Expect ~10–30 min dominated by tree I/O plus traversal.
+
+  Known limitation: Fitch parsimony underestimates the true number of changes at saturated sites (multiple hits). With 6 codons of SARS-CoV-2 FCS data this is
+  unlikely to matter, but it's worth noting if you see very high dS.
+
+✻ Baked for 6m 50s
+
+❯ In the output, you have a Ref-AA column. Where did the values in that column come from?
+
+⏺ From root._a[i], which is mask_pick(root._m[i]) — the lexicographically first sense codon among the Fitch-compatible states at the root. That's arbitrary: it's
+  whatever codon sorts first alphabetically among the parsimony-consistent possibilities, not a biologically meaningful ancestral state. The label "Ref-AA" is
+  misleading.
+
+  A more honest alternative would be to show the most frequent codon across all tips at each position. Want me to fix that?
+
+❯ Can you find the corresponding 18 nucleotides in the Wuhan SARS-2 genome and use them? Tell me what those nucleotides are before you start.
+
+⏺ Based on what I know, the Wuhan reference sequence at the FCS (P681-S686) should be CCTCGGCGGGCACGTAGT — the third most common sequence in your file (1,012,126
+  occurrences). Let me verify that against the actual Wuhan genome before touching the code.
+
+⏺ Explore(Fetch Wuhan SARS-CoV-2 FCS nucleotides)
+  ⎿  Done (2 tool uses · 14.7k tokens · 41s)
+  (ctrl+o to expand)
+
+⏺ Let me fetch it directly.
+
+⏺ claude-code-guide(Fetch Wuhan genome FCS region)
+  ⎿  Done (1 tool use · 6.0k tokens · 16s)
+  (ctrl+o to expand)
+
+❯ That is correct. Use those 18 nt.
+
+⏺ The Wuhan reference is CCTCGGCGGGCACGTAGT (= Pro-Arg-Arg-Ala-Arg-Ser, the PRRAR·S furin cleavage site) — which you confirmed. I'll hardcode that as the reference
+  and derive the Ref-AA column from it.
+
+⏺ Update(analyze_selection.py)
+  ⎿  Added 5 lines, removed 2 lines
+      297      print(f"Bonferroni-corrected significance threshold: "
+      298            f"p < {bonf:.4f}  (α={alpha}, {N_CODONS} tests)\n")
+      299
+      300 +    # Wuhan reference (NC_045512.2, spike nt 23603-23620): PRRAR·S
+      301 +    WUHAN_REF = 'CCTCGGCGGGCACGTAGT'
+      302 +    ref_codons = [WUHAN_REF[i * 3: i * 3 + 3] for i in range(N_CODONS)]
+      303 +
+      304      hdr = (f"{'Codon':>5}  {'Ref-AA':>6}  {'dN':>8}  {'dS':>8}  {'dN/dS':>8}  "
+      305             f"{'Syn Δ':>8}  {'Non Δ':>8}  {'Syn sites':>10}  {'Non sites':>10}  "
+      306             f"{'p-value':>12}  {'Call':>10}")
+     ...
+      308      print("─" * len(hdr))
+      309
+      310      for i in range(N_CODONS):
+      307 -        root_c  = root._a[i]
+      308 -        ref_aa  = GENETIC_CODE.get(root_c, '?') if root_c else '?'
+      311 +        ref_aa  = GENETIC_CODE.get(ref_codons[i], '?')
+      312          sc      = syn_ch[i]
+      313          nc      = nonsyn_ch[i]
+      314          ss      = syn_st[i]
+
+⏺ Done. The Ref-AA column now comes from the Wuhan reference CCTCGGCGGGCACGTAGT (hardcoded as WUHAN_REF), giving Pro/Arg/Arg/Ala/Arg/Ser for codons 1–6. The arbitrary
+   root-assignment is no longer involved.
+
+✻ Baked for 1m 3s
+
+❯ I put the summary results table into /tmp/table.txt  In the output for the second codon, dN/dS is 0.3410  The number of synonymous sites is given as 16,893,350 but
+ the number of non-synonymous is 21,129,082.  From those numbers I would naievely(?) expect dN/dS to be greater than one. Can you explain what's going on?
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Your intuition is the wrong way round. The site counts are the neutral expectation denominator, not an observed count. Let me unpack the arithmetic:
+
+  dN = nonsyn_changes / nonsyn_sites = 1416.2 / 21,129,082 ≈ 6.70 × 10⁻⁵
+  dS = syn_changes   / syn_sites     = 3320.8 / 16,893,350 ≈ 1.97 × 10⁻⁴
+
+  dN/dS = 6.70e-5 / 1.97e-4 ≈ 0.34
+
+  The key point: codon 2 (Arg, CGG) has more nonsynonymous sites than synonymous sites because most single-nucleotide changes to an Arg codon produce a different
+  amino acid. Under neutral evolution, you would therefore expect more nonsynonymous changes than synonymous ones — roughly in the ratio 21.1M : 16.9M ≈ 1.25 : 1.
+
+  What is actually observed is the opposite: 1416 nonsynonymous changes versus 3321 synonymous ones — a ratio of 0.43 : 1. Synonymous changes are accumulating freely;
+   nonsynonymous ones are being suppressed. That is the definition of purifying selection, and dN/dS = 0.34 quantifies how far below the neutral expectation the
+  nonsynonymous rate sits.
+
+  So having more nonsynonymous sites doesn't push dN/dS up — it sets a higher bar that the nonsynonymous change count must clear to reach dN/dS = 1. In this case the
+  observed changes fall well short of that bar.
+
+✻ Baked for 36s
+
+❯ I have put another approach into other-approach/codon_selection.py (which uses code in other-approach/selection.py) that was written by a colleague. Can you have a
+ look at that code and tell me what you think? There is no need to run it, I am just interested to hear whether you can find any bugs or shortcomings or concerns of
+any kind.
+
+  Read 2 files (ctrl+o to expand)
+
+⏺ This is clean, well-structured code with some genuinely good ideas (especially --internal-only). Here are my findings, roughly in order of importance:
+
+  ---
+  1. N/S normalization uses a fixed reference codon for all branches (methodological, significant)
+
+  In report() (codon_selection.py:102), N_total = N * n_branches and S_total = S * n_branches use the N and S values derived from --ref-codon alone, applied uniformly
+   to every branch. But when different branches have different ancestral codons — as is the case here, where codon 1 varies between CCT, CAT, and CGT — each ancestral
+   codon has its own N/S ratio. Branches descending from a CAT ancestor should be normalised by CAT's N and S, not CCT's. The bias is small when variation is limited,
+   but for codon 1 of your data it's a real concern.
+
+  ---
+  2. No statistical test
+
+  The code reports ω but no p-value. Without one, there's no principled way to distinguish ω = 0.9 (neutral) from ω = 0.7 (possibly purifying). This is the most
+  conspicuous missing feature.
+
+  ---
+  3. Misleading comment in expected_ns — stop codon convention is wrong (selection.py:90)
+
+  The comment says "Nei-Gojobori ignores stop-codon paths in denominator", but the actual Nei & Gojobori (1986) paper counts stop-codon changes as nonsynonymous in
+  the denominator (valid_count is incremented, syn_count is not). The code does the opposite — it skips stop codons from valid_count entirely. This is a different and
+   defensible convention, used by some software, but the comment attributes it incorrectly to the original paper.
+
+  ---
+  4. FASTA header retains the full description line (selection.py:148)
+
+  name = line[1:]  # keep full header — some names contain spaces
+
+  For FASTA records like >seq1 some description, this stores seq1 some description as the key, while the tree tip label would normally be just seq1. That will cause
+  every such sequence to be treated as missing. For your dataset the headers have no spaces, so it's harmless here, but it's a latent bug.
+
+  ---
+  5. ds == 0 conclusion is overstated (codon_selection.py:88)
+
+  print(f"    This strongly suggests positive selection at this site.")
+
+  ds == 0 means no synonymous changes were observed, not that the site is under positive selection. For very conserved codons or short alignments, zero synonymous
+  changes is simply a sampling outcome — especially common for rare codons. The inference of "strong positive selection" from this condition alone is unjustified.
+
+  ---
+  6. Tree loaded via fh.read() (selection.py:175)
+
+  tree = ts.read_tree_newick(fh.read())
+
+  This reads the entire 759 MB Newick file into a Python string before parsing. It works, but doubles peak memory usage during load. Passing the path string directly
+  to treeswift (if the API supports it) or streaming would be more efficient.
+
+  ---
+  7. fitch_mask not freed after the preorder pass
+
+  Every node retains its fitch_mask (a tuple of 3 ints) after it's no longer needed. With ~25 M nodes that's several GB held unnecessarily. Not a correctness issue on
+   a 96 GB machine, but worth noting.
+
+  ---
+  What the code does well
+
+  - The --internal-only flag is a genuine methodological improvement over my script for intra-species data — terminal branches carry segregating variants that haven't
+   fixed, inflating apparent dN and dS. Worth considering for your analysis.
+  - The IUPAC bitmask representation in run_fitch is clean and efficient.
+  - classify_branch correctly averages over all mutational pathways for multi-nucleotide changes.
+  - Gzip support throughout is a nice practical touch.
+
+✻ Cooked for 2m 58s
+
+❯ Can you add internal-only processing to your solution?
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Three small edits: add argparse/sys to the imports, wire up a --internal-only flag, and gate the change-counting block on it.
+
+⏺ Update(analyze_selection.py)
+  ⎿  Added 1 line
+      14  IUPAC ambiguity codes are expanded to sets of unambiguous codons.
+      15  """
+      16
+      17 +import argparse
+      18  import sys
+      19  import math
+      20  import time
+
+⏺ Update(analyze_selection.py)
+  ⎿  Added 17 lines, removed 3 lines
+      191
+      192  # ── Main ──────────────────────────────────────────────────────────────────────
+      193  def main() -> None:
+      194 -    fasta_path = 'tree-with-seq-id-tips.fasta'
+      195 -    tree_path  = 'tree-with-seq-id-tips.nwk'
+      196 -    N_CODONS   = 6
+      194 +    p = argparse.ArgumentParser(
+      195 +        description="Per-codon dN/dS via Fitch parsimony on a large phylogeny."
+      196 +    )
+      197 +    p.add_argument("--tree",  default="tree-with-seq-id-tips.nwk",
+      198 +                   help="Newick tree file (default: tree-with-seq-id-tips.nwk)")
+      199 +    p.add_argument("--aln",   default="tree-with-seq-id-tips.fasta",
+      200 +                   help="Codon-aligned FASTA (default: tree-with-seq-id-tips.fasta)")
+      201 +    p.add_argument("--internal-only", action="store_true",
+      202 +                   help="Count substitutions on internal branches only "
+      203 +                        "(recommended for intra-species data to avoid inflation "
+      204 +                        "from segregating polymorphisms at terminal branches).")
+      205 +    args = p.parse_args()
+      206
+      207 +    fasta_path    = args.aln
+      208 +    tree_path     = args.tree
+      209 +    internal_only = args.internal_only
+      210 +    N_CODONS      = 6
+      211 +
+      212      t0 = time.time()
+      213
+      214      # 1. Read sequences and build per-tip codon bitmask tuples
+
+⏺ Update(analyze_selection.py)
+  ⎿  Added 10 lines, removed 9 lines
+      283          node._a = tuple(assigned)
+      284          del node._m                          # free bottom-up mask
+      285
+      286 -        # Count changes on this branch
+      287 -        for i in range(N_CODONS):
+      288 -            anc  = par_a[i]
+      289 -            desc = node._a[i]
+      290 -            if anc and desc and anc != desc:
+      291 -                sf, nf = classify_change(anc, desc)
+      292 -                if sf is not None:
+      293 -                    syn_ch[i]    += sf
+      294 -                    nonsyn_ch[i] += nf
+      286 +        # Count changes on this branch (skip terminal branches in internal-only mode)
+      287 +        if not (internal_only and node.is_leaf()):
+      288 +            for i in range(N_CODONS):
+      289 +                anc  = par_a[i]
+      290 +                desc = node._a[i]
+      291 +                if anc and desc and anc != desc:
+      292 +                    sf, nf = classify_change(anc, desc)
+      293 +                    if sf is not None:
+      294 +                        syn_ch[i]    += sf
+      295 +                        nonsyn_ch[i] += nf
+      296
+      297          # Accumulate synonymous / nonsynonymous sites from leaf nodes
+      298          if node.is_leaf():
+
+⏺ Finally, note the mode in the output header:
+
+⏺ Update(analyze_selection.py)
+  ⎿  Added 2 lines, removed 1 line
+      309      alpha   = 0.05
+      310      bonf    = alpha / N_CODONS
+      311
+      312 -    print(f"\n=== Per-codon dN/dS  (Nei-Gojobori counting + Fitch parsimony) ===")
+      312 +    mode_label = "internal branches only" if internal_only else "all branches"
+      313 +    print(f"\n=== Per-codon dN/dS  (Nei-Gojobori counting + Fitch parsimony, {mode_label}) ===")
+      314      print(f"Bonferroni-corrected significance threshold: "
+      315            f"p < {bonf:.4f}  (α={alpha}, {N_CODONS} tests)\n")
+      316
+
+⏺ Usage is now:
+
+  # default — all branches
+  uv run python analyze_selection.py
+
+  # internal branches only
+  uv run python analyze_selection.py --internal-only
+
+  One note on normalisation: the site counts (syn_st, nonsyn_st) are still accumulated from leaf nodes in both modes. This means absolute dN and dS will be smaller in
+   --internal-only mode (fewer changes, same denominator), but the dN/dS ratio and the p-value are unaffected — the binomial test only looks at the proportion of
+  nonsyn vs syn changes relative to the neutral expectation, which is independent of how many sites are in the denominator.
+
+✻ Cogitated for 1m 36s
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /exit
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  /exit                   Exit the REPL
+  /extra-usage            Configure extra usage to keep working when limits are hit
+  /context                Visualize current context usage as a colored grid
+  /memory                 Edit Claude memory files
+  /vim                    Toggle between Vim and Normal editing modes
+  /clear                  Clear conversation history and free up context
+
+Resume this session with:
+claude --resume ac125626-52ba-4b78-9854-110e8000c9e8

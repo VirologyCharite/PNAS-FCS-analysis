@@ -1,0 +1,56 @@
+[project]
+name = "fcs-analysis"
+version = "0.1.0"
+description = "Furin cleavage site analysis."
+readme = "README.md"
+authors = [
+    { name = "Terry C. Jones", email = "terence.jones@charite.de" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "biopython>=1.86",
+    "dark-matter>=7.1.9",
+    "ete4>=4.3.0",
+    "kaleido>=1.1.0",
+    "numpy>=2.3.1",
+    "pandas>=2.3.2",
+    "plotly>=6.2.0",
+    "polars>=1.31.0",
+    "pyarrow>=20.0.0",
+    "scipy>=1.16.3",
+    "treeswift>=1.1.45",
+    "vl-convert-python>=1.8.0",
+    "vsplit>=0.1.4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.1",
+    "ruff>=0.14.10",
+]
+
+[project.scripts]
+analyze-nt = "fcs_analysis.cli.nt_analysis:main"
+codon-lineage-analysis-1 = "fcs_analysis.cli.codon_lineage_analysis_1:main"
+codon-selection-1 = "fcs_analysis.cli.codon_selection_1:main"
+codon-selection-2 = "fcs_analysis.cli.codon_selection_2:main"
+analyze-tree = "fcs_analysis.cli.tree_analysis:main"
+clean-sequences = "fcs_analysis.cli.clean_sequences:main"
+expand-gisaid-tree-metadata = "fcs_analysis.cli.expand_gisaid_tree_metadata:main"
+extract-fcs = "fcs_analysis.cli.extract_fcs:main"
+fasta-filter = "fcs_analysis.cli.fasta_filter:main"
+get-fcs-sequences = "fcs_analysis.cli.get_fcs_sequences:main"
+get-valine-sequences = "fcs_analysis.cli.get_valine_sequences:main"
+histogram = "fcs_analysis.cli.histogram:main"
+make-figure-1a-alignment = "fcs_analysis.cli.make_figure_1a_alignment:main"
+make-tree-with-seq-ids-and-alignment = "fcs_analysis.cli.make_tree_with_seq_ids_and_alignment:main"
+simplify-tsv = "fcs_analysis.cli.simplify_tsv:main"
+valine-analysis = "fcs_analysis.cli.valine_analysis:main"
+valine-plot = "fcs_analysis.cli.valine_plot:main"
+
+[tool.pytest.ini_options]
+testpaths = ["test"]

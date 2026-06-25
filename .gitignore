@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+*~
+OUT
+IN/gisaid-sequences/metadata.tsv
+IN/gisaid-sequences/sequences.fasta
+IN/gisaid-tree/global.tree
+IN/gisaid-tree/metadata.csv
+__marimo__
+.DS_Store
+selection-analysis/tree-with-seq-id-tips.*

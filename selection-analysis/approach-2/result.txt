@@ -1,0 +1,24 @@
+Reading sequences …
+  12,501,074 sequences
+  12,501,074 tips with valid-length sequences  (44s)
+Reading tree …
+  Tree loaded  (105s)
+  WARNING: 161,489 of 12,674,144 tree tips have no matching FASTA sequence and will be treated as unknown state.
+Fitch parsimony — bottom-up …
+  Bottom-up done  (124s)
+Top-down assignment & counting …
+  Top-down done  (153s)
+
+=== Per-codon dN/dS  (Nei-Gojobori counting + Fitch parsimony, internal branches only) ===
+Bonferroni-corrected significance threshold: p < 0.0083  (α=0.05, 6 tests)
+
+Codon  Ref-AA        dN        dS     dN/dS     Syn Δ     Non Δ   Syn sites   Non sites       p-value        Call
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    1       P    0.0005    0.0000   57.4196      15.0    3584.0     1570195     6536210    4.919e-182    POSITIVE
+    2       R    0.0000    0.0003    0.0641    1023.0      82.0     3601707     4504698    1.227e-227   PURIFYING
+    3       R    0.0001    0.0002    0.6529     665.0     543.0     3601855     4504550     1.114e-13   PURIFYING
+    4       A    0.0002    0.0000    9.3539      51.0     954.0     2702134     5404271     1.585e-80    POSITIVE
+    5       R    0.0000    0.0000    0.4000      15.0      12.0     2702132     5404273     1.431e-02  suggestive-
+    6       S    0.0000    0.0000    0.0967      26.5      20.5      900718     7205684     5.300e-23   PURIFYING
+
+Total runtime: 153s

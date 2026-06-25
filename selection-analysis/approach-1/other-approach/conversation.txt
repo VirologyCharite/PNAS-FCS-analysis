@@ -1,0 +1,61 @@
+A colleague wrote her own selection analysis code, which I've put into other-approach/analyze_selection.py It reads the files tree-with-seq-id-tips.fasta and
+tree-with-seq-id-tips.nwk and computes a dN/dS ratio and a p-value for each of the six codons. Can you have a look at that code and tell me what you think? There is
+no need to run it, I am just interested to hear whether you can find any bugs or shortcomings or concerns of any kind.
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ This is a reasonably well-structured implementation of Fitch parsimony + Nei-Gojobori dN/dS. Here are the issues I found, roughly in order of severity:
+
+  ---
+  Bug
+
+  FASTA reader doesn't handle multi-line sequences (line 188)
+  seqs[label] = line.upper()   # overwrites; should append
+  For any FASTA where sequences wrap across multiple lines, only the last line is stored. For this specific dataset (18 nt = 6 codons), sequences will probably fit on
+   one line, so it may not bite here — but it's a latent correctness bug.
+
+  ---
+  Methodological concerns
+
+  Site counting is inconsistent with branch counting (lines 297–304)
+  This is the most significant issue. Changes are accumulated on all branches (or all non-terminal branches when --internal-only is used), but
+  synonymous/nonsynonymous sites are accumulated only at leaf nodes. The standard Nei-Gojobori approach averages S(ancestor) and S(descendant) for each branch and
+  sums over all branches. Counting only leaf sites systematically underestimates the total site denominator, and is especially inconsistent when --internal-only is
+  on: internal branch changes are counted, but no sites from internal nodes contribute to the denominator.
+
+  No Jukes-Cantor correction (lines 335–336)
+  dS = sc / ss
+  dN = nc / ns
+  Raw proportions are used. The JC correction (-3/4 * ln(1 - 4/3 * p)) matters for sequences with moderate-to-high divergence and is standard in NGR. For closely
+  related SARS-CoV-2 sequences this is less critical, but the method claim in the docstring doesn't mention this omission.
+
+  Rounding fractional counts before the binomial test (line 344)
+  res = binomtest(round(nc), round(total), p_nonsyn, ...)
+  Multi-nucleotide changes contribute fractional syn/nonsyn counts (e.g., 0.67 synonymous, 0.33 nonsynonymous) via pathway averaging. Rounding these before passing
+  them to binomtest discards real information and can shift p-values non-trivially, especially when counts are small.
+
+  ---                                                                                                                                                                   Correctness / robustness concerns
+
+  FASTA label matching against tree tip labels (line 186 vs. line 240)
+  The FASTA header is stored as the full line after > (including any description text). Tree tip labels are often just the accession/sequence ID. If these don't match
+   exactly, tip_masks.get(node.label) returns None and those tips get ALL_MASK (effectively treated as unknown), with no warning. The code should at minimum warn how
+  many tips failed to match.
+
+  Arbitrary tie-breaking in top-down state assignment (line 282)
+  When the parent's assigned codon is absent from a node's Fitch set, mask_pick(m) always picks the lowest-index codon (alphabetically first among the 61 sense
+  codons). This deterministic choice can introduce artificial changes and may bias certain substitution directions, particularly at codons with large ambiguity sets.
+
+  ---
+  Minor issues
+
+  - Silent sequence truncation: sequences longer than 18 nt are silently truncated to the first 6 codons (line 224). A warning would help.
+  - Root state is arbitrary: mask_pick(root._m[i]) picks the alphabetically first codon in the parsimony set, with no ancestral-state estimation. This affects which
+  state the root's children inherit and could introduce spurious changes on the root's daughter branches.
+  - if alt_aa is None: continue (line 95) is dead code — all 64 codons are in GENETIC_CODE — harmless but misleading.
+
+  ---
+  Summary
+
+  The biggest issue worth fixing before trusting the numbers is the site counting inconsistency — summing sites only at leaves while counting changes on all branches
+  gives a denominator that doesn't match the numerator, inflating dN/dS estimates. The label-matching silent failure and binomial rounding are also worth addressing.
+  The rest are lower priority for this specific use case.
