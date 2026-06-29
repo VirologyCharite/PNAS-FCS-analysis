@@ -6,11 +6,14 @@ MERS-coronavirus MA30" by Sarah M. Metzger, Terry C. Jones, Jenny
 I. J. Meier, Anja Richter, Mark-Christian Klassen, Ruth Olmer, Nicolai
 Diegmüller, Kim C. Heimsch, and Christian Drosten.
 
-The paper was published in the _Proceedings of the National Academy of
-Sciences_ in June 2026.
+The paper was
+[published](https://www.pnas.org/doi/10.1073/pnas.2601806123) in the
+_Proceedings of the National Academy of Sciences_ on June
+29, 2026. [Paper at PNAS](https://www.pnas.org/doi/10.1073/pnas.2601806123), DOI:
+[10.1073/pnas.2601806123](https://doi.org/10.1073/pnas.2601806123).
 
 This code was used to prepare Figure 1 and Table 1 and to perform the
-selection analysis.
+dN/dS selection analysis.
 
 # Obtaining GISAID data
 
